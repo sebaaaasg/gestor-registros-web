@@ -1,0 +1,21 @@
+# Nunca publicar: dirección real del portal, sesiones y contraseñas
+config.json
+perfil*/
+*_session/
+sesion*.json
+credenciales*
+.env
+*.env
+
+# Datos reales: solo se versionan los de ejemplos/
+*.txt
+!requirements.txt
+*.csv
+!ejemplos/*.csv
+*.xlsx
+*.db
+ArchivoCargar/
+resultados*/
+
+__pycache__/
+*.pyc

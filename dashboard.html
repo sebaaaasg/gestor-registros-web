@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Partners - Statements</title>
+<!--
+  Pregunta de la pantalla: ¿cómo va cada partner y qué le falta para cerrar?
+  Colores: verde = aprobada, amarillo = por revisar, rojo = rechazada, gris = falta. Azul solo para selección y botones.
+  Los filtros son <select> nativos con estilo: hay cientos de BTS y el nativo ya trae teclado y búsqueda.
+-->
+<style>
+  :root {
+    color-scheme:light dark; scrollbar-gutter:stable;
+    --page:light-dark(#f8f8f6,#0b0b0d); --card:light-dark(#fff,#141417); --soft:light-dark(#f1f1ef,#1c1c20);
+    --ink:light-dark(#17171a,#f3f3f5); --ink2:light-dark(#48484d,#c4c4ca); --mut:light-dark(#66666d,#8c8c95);
+    --line:light-dark(rgb(0 0 0/.075),rgb(255 255 255/.08)); --line2:light-dark(rgb(0 0 0/.14),rgb(255 255 255/.16));
+    --acc:light-dark(#3e63dd,#7b96ff); --onacc:light-dark(#fff,#0b0b0d);
+    --bad:light-dark(#c9353b,#ff6b70); --warn:light-dark(#c98a00,#f6b100); --tip:light-dark(#1f2530,#2a3548);
+    --s3:light-dark(#2e9d5b,#34b873); --s1:light-dark(#e8b130,#e5b23a); --s2:var(--bad); --s0:light-dark(#e6e6e4,#2a2a2f);
+    --shadow:0 1px 2px rgb(0 0 0/.04); --pop:0 12px 32px -8px rgb(0 0 0/.25),0 0 0 1px var(--line);
+  }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; background:var(--page); color:var(--ink) }
+  body.over { outline:2px dashed var(--acc); outline-offset:-8px }
+  button, select, input, textarea { font:inherit; color:inherit }
+  button, select, summary, label { cursor:pointer }
+  :focus-visible { outline:2px solid var(--acc); outline-offset:2px }
+  [hidden] { display:none !important }
+  .ancho { max-width:1400px; margin:auto; padding:0 24px }
+  @media (min-width:112.5rem) { .ancho { max-width:1688px } }
+  .mut { color:var(--mut); font-size:12px }
+  .sep { flex:1 }
+
+  header .ancho { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding-top:18px; padding-bottom:12px }
+  h1 { font-size:18px; font-weight:600; letter-spacing:-.01em; margin:0; flex:1 }
+  h2 { font-size:15px; font-weight:600; margin:0 }
+  #fText { width:300px }
+  .pill { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 12px; border:1px solid var(--line2); border-radius:10px;
+          background:var(--card); color:var(--ink2); font-size:13px; white-space:nowrap }
+  .pill:hover { background:var(--soft) }
+  .pill.pri { background:var(--acc); border-color:transparent; color:var(--onacc); font-weight:500 }
+  .pill.pri:hover { filter:brightness(1.08) }
+  label.pill:focus-within { outline:2px solid var(--acc); outline-offset:2px }
+  #fname { border-color:transparent; background:none; cursor:default }
+  #aviso { margin-bottom:12px; padding:10px 14px; border-radius:10px; color:var(--bad); background:color-mix(in srgb,var(--bad) 9%,var(--card)) }
+
+  #drop { margin-top:8vh; border:1.5px dashed var(--line2); border-radius:16px; background:var(--card); padding:64px 24px; text-align:center; color:var(--mut) }
+  #drop b { display:block; color:var(--ink); font-size:16px; font-weight:600; margin:12px 0 4px }
+  body.over #drop { border-color:var(--acc); background:color-mix(in srgb,var(--acc) 5%,var(--card)) }
+
+  .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px }
+  select { appearance:none; height:34px; width:162px; padding:0 28px 0 12px; border:1px solid var(--line2); border-radius:10px; font-size:13px; color:var(--ink2); text-overflow:ellipsis;
+    background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2388888f' stroke-width='1.5'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 10px center }
+  select:hover { background-color:var(--soft) }
+  .filtros select:not(#formato):has(option:not([value=""]):checked) { color:var(--ink); font-weight:500; border-color:color-mix(in srgb,var(--acc) 35%,transparent); background-color:color-mix(in srgb,var(--acc) 8%,var(--card)) }
+  input[type=search] { height:34px; padding:0 12px; border:1px solid var(--line2); border-radius:10px; background:var(--card); font-size:13px }
+  .incluir { position:relative }
+  .incluir summary { list-style:none } .incluir summary::-webkit-details-marker { display:none }
+  .incluir .info { font-variant-numeric:tabular-nums; color:var(--mut) }
+  .incluir:has(.info.fuera) summary { color:var(--ink); border-color:color-mix(in srgb,var(--warn) 55%,transparent); background:color-mix(in srgb,var(--warn) 13%,var(--card)) }
+  .incluir .info.fuera { color:var(--ink); font-weight:600 }
+  .pop { position:absolute; right:0; top:40px; z-index:20; width:min(440px,calc(100vw - 32px)); padding:12px; border-radius:14px; background:var(--card); box-shadow:var(--pop) }
+  .pop .filtros { margin-bottom:8px } .pop .buscar { flex:1 1 100% }
+  .pop .lista { max-height:min(320px,50vh); overflow:auto }
+  .pop .lista label { display:flex; gap:8px; align-items:center; padding:5px 6px; border-radius:8px; font-size:13px }
+  .pop .lista label:hover { background:var(--soft) }
+  .pop .lista label:has(input:not(:checked)) { color:var(--mut); text-decoration:line-through }
+  input[type=checkbox] { width:16px; height:16px; margin:0; flex:none; accent-color:var(--acc); cursor:pointer }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); margin-bottom:16px }
+  .cab { display:flex; gap:8px 16px; align-items:center; flex-wrap:wrap; padding:14px 20px 10px }
+  .leyenda { display:flex; gap:4px 14px; flex-wrap:wrap; font-size:12px; color:var(--mut) }
+  .leyenda i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px }
+
+  #kpis { display:grid; grid-template-columns:repeat(6,1fr); overflow:clip }
+  .kpi { padding:6px; border-left:1px solid var(--line); margin-left:-1px }
+  .kpi > * { display:block; width:100%; height:100%; padding:10px 12px; border:0; border-radius:12px; background:none; text-align:left }
+  .kpi button:hover { background:var(--soft) }
+  .kpi button[aria-pressed=true] { background:color-mix(in srgb,var(--acc) 7%,transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 25%,transparent) }
+  .kpi span { display:block; font-size:13px; color:var(--ink2) }
+  .kpi b { display:block; font-size:28px; line-height:1.25; font-weight:600; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
+  .kpi small { display:block; font-size:12px; color:var(--mut); font-variant-numeric:tabular-nums }
+  .kpi .mal b { color:var(--bad) }
+  .kpi .mal b::before, .mal-n::before { content:"▲"; font-size:.55em; margin-right:.35em; vertical-align:.2em; letter-spacing:0 }
+
+  .bar { display:flex; gap:1px; height:10px; border-radius:5px; overflow:hidden; background:var(--s0) }
+  .bar i { display:block; height:100%; flex:none; transition:width .35s ease-in-out }
+  .bar.vacia { background:none; border:1px dashed var(--line2) }
+
+  table { width:100%; border-collapse:separate; border-spacing:0 }
+  th, td { padding:8px 10px; border-top:1px solid var(--line); text-align:left; font-size:13px }
+  th:first-child, td:first-child { padding-left:20px } th:last-child, td:last-child { padding-right:20px }
+  th { border-top:0; border-bottom:1px solid var(--line); font-size:12px; font-weight:400; color:var(--mut); white-space:nowrap }
+  tbody tr:first-child > td { border-top:0 }
+  .n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+  td.cero { color:var(--mut) }
+  .mal-n { color:var(--bad); font-weight:600 }
+  .fuerte { font-weight:600 }
+  .corta { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+
+  #partners td { height:42px } #partners tr, tr.st { cursor:pointer }
+  #partners tr:hover td, tr.st:hover td { background:var(--soft) }
+  #partners tr:has([aria-pressed=true]) td, tr.st:has(input:checked) td { background:color-mix(in srgb,var(--acc) 7%,var(--card)) }
+  #partners .nombre { width:26% } #partners .barra { width:34% }
+  .plano { display:block; max-width:100%; padding:0; border:0; background:none; text-align:left; font-weight:500 }
+
+  #tareas { overflow:clip }
+  #tareas thead th { position:sticky; top:0; z-index:5; background:var(--card) }
+  th button { padding:2px 0; border:0; background:none; color:inherit } th button:hover { color:var(--ink) }
+  th[aria-sort] button { color:var(--ink); font-weight:500 }
+  th[aria-sort=ascending] button::after { content:" ↑" } th[aria-sort=descending] button::after { content:" ↓" }
+  .chk { width:1% } .chk label { display:block; margin:-8px; padding:8px }
+  td.partner { max-width:170px } td.cat { max-width:220px }
+  .abrir::before { content:"›"; display:inline-block; width:14px; color:var(--mut); transition:transform .15s }
+  .abrir[aria-expanded=true]::before { transform:rotate(90deg) }
+  .bajo a { color:var(--acc); white-space:nowrap; text-underline-offset:2px }
+  .bajo { display:block; padding-left:14px; overflow-wrap:anywhere } .movil { display:none }
+  .estados { display:flex; align-items:center; gap:10px; min-width:150px } .estados .bar { flex:1 } .estados span { width:40px }
+  .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; white-space:nowrap; color:var(--ink2); background:var(--soft) }
+  .tag.ok { color:light-dark(#1b7440,#4fd08c); background:color-mix(in srgb,var(--s3) 13%,var(--card)) } .tag.ok::before { content:"✓ " }
+  .tag.bad { color:var(--bad); font-weight:600; background:color-mix(in srgb,var(--bad) 10%,var(--card)) } .tag.bad::before { content:"▲ "; font-size:.7em }
+  tr.items > td { padding:0 20px 14px 58px; background:var(--soft); border-top:0 }
+  tr.items th { position:static !important; background:none !important }
+  tr.items td td { background:none }
+  .nada { padding:36px; text-align:center; color:var(--mut) }
+
+  #resumen { position:sticky; bottom:12px; z-index:10; padding:12px; box-shadow:var(--pop) }
+  #resumen .filtros { margin:0 } #resumen select { width:auto } #selCount { padding-left:8px; font-weight:600; font-variant-numeric:tabular-nums }
+  #mensaje { display:block; width:100%; height:120px; margin-top:10px; padding:10px 12px; font:13px/1.45 Consolas,monospace; background:var(--soft); border:1px solid var(--line); border-radius:10px; resize:vertical }
+
+  #tip { position:fixed; z-index:50; max-width:320px; padding:8px 11px; border-radius:9px; background:var(--tip); color:#fff; font-size:12px; white-space:pre-line; pointer-events:none; font-variant-numeric:tabular-nums }
+
+  @media (max-width:1100px) {
+    #kpis { grid-template-columns:repeat(3,1fr) } .kpi:nth-child(n+4) { border-top:1px solid var(--line) }
+    #tareas .partner, #tareas .cat { display:none } .movil { display:block }
+  }
+  @media (max-width:720px) {
+    .ancho { padding-left:12px; padding-right:12px }
+    h1 { flex:1 1 100% } #fname { display:block; flex:1; min-width:0; padding:0; line-height:32px; overflow:hidden; text-overflow:ellipsis }
+    #filtros { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) } #filtros select, #filtros .pill { width:100% } #fRech:has(+ [hidden]) { grid-column:1/-1 }
+    #filtros summary { justify-content:space-between; padding:0 8px; font-size:12px; letter-spacing:-.01em } #filtros .sep { display:none }
+    #catPanel .pop { right:0 } #btsPanel .pop { left:0; right:auto }
+    #kpis { grid-template-columns:1fr 1fr } .kpi:nth-child(n+3) { border-top:1px solid var(--line) }
+    #fText { flex:1 1 100% }
+    #tabPartners, #partners { display:block } #tabPartners thead { display:none }
+    #partners tr { display:grid; grid-template-columns:repeat(4,1fr); gap:6px 12px; padding:12px 16px; border-top:1px solid var(--line) }
+    #partners td { display:block; width:auto; height:auto; padding:0; border:0; background:none !important; text-align:left }
+    #partners .nombre { grid-column:1/4; width:auto; min-width:0 } #partners .cumpl { grid-column:4; grid-row:1; text-align:right }
+    #partners .barra { grid-column:1/-1; width:auto }
+    #partners td[data-l]::before { content:attr(data-l); display:block; font-size:11px; font-weight:400; color:var(--mut); margin:0 }
+    #tareas .oculta { display:none }
+    th:first-child, td:first-child { padding-left:14px } th:last-child, td:last-child { padding-right:14px }
+    tr.items > td { padding:0 0 10px } tr.items td td, tr.items th { padding-left:6px; padding-right:6px; font-size:12px } tr.items td td:first-child { overflow-wrap:anywhere }
+    tr.items :is(th,td):nth-child(4) { display:none } tr.items td td:first-child, tr.items th:first-child { padding-left:14px }
+    #resumen .filtros { flex-wrap:wrap } #selCount { flex:1 1 100% }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition-duration:1ms !important } }
+</style>
+</head>
+<body>
+<header><div class="ancho">
+  <h1>Avance de partners por statement</h1>
+  <input id="fText" type="search" placeholder="Buscar tarea, BTS, statement o ID" aria-label="Buscar tarea, BTS, statement o ID" hidden>
+  <span id="fname" class="pill" hidden></span>
+  <button id="clear" class="pill" hidden>Quitar todos</button>
+  <label class="pill pri">Agregar CSV <input id="file" type="file" accept=".csv" multiple style="position:absolute;width:1px;height:1px;opacity:0"></label>
+</div></header>
+<main class="ancho">
+  <div id="aviso" role="alert" hidden></div>
+  <div id="drop">
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+    <b>Arrastra aquí uno o varios registros.csv</b>
+    Están en <code>resultados/consulta_…</code>. Si una tarea (ID) está en varios, vale la del último agregado.
+  </div>
+  <section id="dash" hidden>
+    <div class="filtros" id="filtros">
+      <select id="fPartner" aria-label="Partner"></select>
+      <select id="fBts" aria-label="BTS"></select>
+      <select id="fCat" aria-label="Categoría"></select>
+      <select id="fStatus" aria-label="Estado"></select>
+      <select id="fRech" aria-label="Imágenes">
+        <option value="">Con y sin rechazos</option>
+        <option value="sin">Sin items rechazados</option>
+        <option value="con">Con algún item rechazado</option>
+        <option value="rev">Con imágenes por revisar</option>
+      </select>
+      <button id="limpiar" class="pill" hidden>Limpiar</button>
+      <span class="sep"></span>
+      <details id="btsPanel" class="incluir">
+        <summary class="pill" data-tip="BTS que se toman en cuenta en todo el dashboard">BTS incluidas <span class="info"></span></summary>
+        <div class="pop">
+          <div class="filtros">
+            <input class="buscar" type="search" placeholder="Buscar BTS…" aria-label="Buscar BTS">
+            <button class="todas pill">Marcar todas</button>
+            <button class="ninguna pill">Desmarcar todas</button>
+          </div>
+          <div class="lista"></div>
+        </div>
+      </details>
+      <details id="catPanel" class="incluir">
+        <summary class="pill" data-tip="Item Category que se toman en cuenta en todo el dashboard">Categorías incluidas <span class="info"></span></summary>
+        <div class="pop">
+          <div class="filtros">
+            <input class="buscar" type="search" placeholder="Buscar categoría…" aria-label="Buscar categoría">
+            <button class="todas pill">Marcar todas</button>
+            <button class="ninguna pill">Desmarcar todas</button>
+          </div>
+          <div class="lista"></div>
+        </div>
+      </details>
+    </div>
+    <div class="card" id="kpis"></div>
+    <div class="card">
+      <div class="cab">
+        <h2>Partners</h2><span class="sep"></span>
+        <div class="leyenda">
+          <span><i style="background:var(--s3)"></i>Aprobadas</span>
+          <span><i style="background:var(--s1)"></i>Por revisar</span>
+          <span><i style="background:var(--s2)"></i>Rechazadas</span>
+          <span><i style="background:var(--s0)"></i>Faltan cargar</span>
+        </div>
+      </div>
+      <table id="tabPartners">
+        <thead><tr><th>Partner</th><th>Imágenes</th><th class="n">Cumplimiento</th><th class="n">Aprobadas</th>
+          <th class="n">Por revisar</th><th class="n">Rechazadas</th><th class="n">Tareas completas</th></tr></thead>
+        <tbody id="partners"></tbody>
+      </table>
+    </div>
+    <div class="card" id="tareas">
+      <div class="cab">
+        <h2>Tareas</h2><span class="mut" id="count" role="status"></span>
+      </div>
+      <table>
+        <thead><tr>
+          <th class="chk" aria-label="Seleccionar"></th><th data-k="desc">Tarea</th><th data-k="partner" class="partner">Partner</th><th data-k="cat" class="cat">Categoría</th>
+          <th data-k="status" class="oculta">Estado</th><th data-k="items" class="n oculta">Items</th>
+          <th data-k="cargadas" class="n oculta">Imágenes</th><th data-k="pct" class="n">Cumplimiento</th>
+          <th data-k="aprob" class="oculta">Aprobadas</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="resumen" class="card" hidden>
+      <div class="filtros">
+        <span id="selCount" class="sep"></span>
+        <select id="formato" aria-label="Qué copiar">
+          <option value="msg">Mensaje (Statement / BTS / categoría)</option>
+          <option value="ids">Solo IDs</option>
+        </select>
+        <button id="selClear" class="pill">Quitar selección</button>
+        <button id="copiar" class="pill pri">Copiar mensaje</button>
+      </div>
+      <textarea id="mensaje" aria-label="Mensaje para el reporte" spellcheck="false"></textarea>
+    </div>
+  </section>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<script>
+const $ = s => document.querySelector(s);
+const num = v => +String(v || 0).replace(',', '.') || 0;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct = (a, b) => b ? a / b * 100 : 0;
+const DETALLE = 'http://127.0.0.1:8000/registros/imagenes?id=';  // página de detalle del portal: cámbiala por la tuya
+const miles = n => n.toLocaleString('es-PE');
+// Trunca en vez de redondear: 99.96% no se muestra como 100%. Sin imágenes esperadas no hay porcentaje
+const pctTxt = (a, b) => !b ? '—' : a && a * 1000 < b ? '<0.1%' : (Math.floor(a * 1000 / b) / 10).toFixed(1) + '%';
+console.assert(pctTxt(2999, 3000) === '99.9%' && pctTxt(3, 3) === '100.0%' && pctTxt(0, 0) === '—' && pctTxt(1, 5000) === '<0.1%');
+// Nombre sin la razón social, solo para mostrar; se agrupa y filtra por el nombre completo
+const corto = p => p.replace(/\s+(EMPRESA INDIVIDUAL DE RESPONSABILIDAD LIMITADA|E\.?I\.?R\.?L\.?|S\.?A\.?C\.?|S\.?R\.?L\.?|S\.?A\.?)$/i, '');
+let archivos = [], statements = [], sortK = 'pct', sortDir = 1;
+const sel = new Set();  // claves de las tareas marcadas, en el orden en que se marcaron
+
+// BTS e Item Category desmarcadas: no cuentan en totales, partners, tabla ni mensaje. Se recuerdan en este navegador
+const paneles = [
+  { el:$('#btsPanel'), campo:'bts', guardar:'btsExcluidas', filtro:'#fBts', todas:'Todas las BTS', vacio:'(sin BTS)' },
+  { el:$('#catPanel'), campo:'cat', guardar:'catExcluidas', filtro:'#fCat', todas:'Todas las categorías', vacio:'(sin categoría)' },
+];
+for (const p of paneles) {
+  p.excl = new Set();
+  try { JSON.parse(localStorage.getItem(p.guardar) || '[]').forEach(v => p.excl.add(v)) } catch {}
+}
+const activa = s => paneles.every(p => !p.excl.has(s[p.campo]));
+const activas = () => statements.filter(activa);
+
+// CSV con ';' (script) o ',' (exportado por otras herramientas), con comillas
+function parseCSV(text) {
+  const head1 = text.slice(0, text.indexOf('\n'));
+  const sep = head1.split(';').length >= head1.split(',').length ? ';' : ',';
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { f += '"'; i++ } else q = false } else f += c }
+    else if (c === '"') q = true
+    else if (c === sep) { row.push(f); f = '' }
+    else if (c === '\n') { row.push(f.replace(/\r$/, '')); rows.push(row); row = []; f = '' }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row) }
+  const head = (rows.shift() || []).map(h => h.replace(/^\uFEFF/, '').trim());
+  return rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
+// Agrega un CSV al conjunto (si ya estaba con ese nombre, lo reemplaza) y recalcula todo
+function load(text, name, fecha) {
+  const rows = parseCSV(text);
+  if (!rows.length || !('Statement number' in rows[0])) return avisar(`${name}: no parece el registros.csv del script.`);
+  archivos = [...archivos.filter(a => a.name !== name), { name, rows, fecha }];
+  build();
+}
+
+function avisar(texto) { $('#aviso').textContent = texto; $('#aviso').hidden = !texto }
+
+function build() {
+  // Cada tarea es un ID de detalle; un mismo "Statement number" puede agrupar varias tareas (algunas sin ID)
+  const key = r => r.item || [r['Statement number'], r.BTS, r['Item Category']].join('|');
+  const dueño = new Map();  // tarea -> último archivo que la trae (evita contar dos veces)
+  archivos.forEach((a, i) => a.rows.forEach(r => dueño.set(key(r), i)));
+  const by = new Map();
+  for (const [i, a] of archivos.entries()) for (const r of a.rows) {
+    const k = key(r);
+    if (dueño.get(k) !== i) continue;
+    let s = by.get(k);
+    if (!s) by.set(k, s = { k, st:r['Statement number'].replace(/^[:\s]+/, ''), desc:r.Description, id:r.item, partner:r.Partner || '(statements no creados)', bts:r.BTS, cat:r['Item Category'] || '—',
+      status:r['Process status'], items:0, cargadas:0, esperadas:0, s0:0, s1:0, s2:0, s3:0, itemsOk:0, detalle:[] });
+    if (!r.item) continue;
+    s.items++;
+    s.cargadas += num(r['Imagenes cargadas']); s.esperadas += num(r['Imagenes esperadas']);
+    // Estados por imagen: el estado de item del portal no se actualiza al aprobar (sigue en 0)
+    s.s0 += num(r['Imagenes faltantes']); s.s1 += num(r['Imagenes pendientes']);
+    s.s2 += num(r['Imagenes rechazadas']); s.s3 += num(r['Imagenes aprobadas']);
+    s.itemsOk += +(estado(r) === 'Aprobado');
+    s.detalle.push(r);
+  }
+  statements = [...by.values()];
+  statements.forEach(s => { s.pct = pct(s.cargadas, s.esperadas); s.aprob = pct(s.s3, s.esperadas) });
+  const hora = a => a.fecha ? ' · ' + new Date(a.fecha).toLocaleString('es-PE', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', hour12:false }) : '';
+  $('#fname').textContent = archivos.length > 1 ? `${archivos.length} archivos` : archivos.map(a => a.name + hora(a)).join('');
+  $('#fname').dataset.tip = archivos.map(a => a.name + hora(a)).join('\n');
+  $('#fname').hidden = $('#fText').hidden = !archivos.length;
+  $('#drop').hidden = !!archivos.length; $('#dash').hidden = !archivos.length; $('#clear').hidden = !archivos.length;
+  fillSelect('#fPartner', 'Todos los partners', statements.map(s => s.partner));
+  fillSelect('#fStatus', 'Todos los estados', statements.map(s => s.status));
+  for (const p of paneles) {
+    $(p.filtro).value = '';
+    p.el.querySelector('.lista').innerHTML = [...new Set(statements.map(s => s[p.campo]))].sort()
+      .map(v => `<label><input type="checkbox" value="${esc(v)}">${esc(!v || v === '—' ? p.vacio : v)}</label>`).join('');
+    buscarEn(p);
+  }
+  aplicarExcluidas();
+}
+
+// Refleja lo desmarcado en los paneles, en los filtros de la tabla y en todo el dashboard
+function aplicarExcluidas() {
+  for (const p of paneles) {
+    const cajas = [...p.el.querySelectorAll('.lista input')], info = p.el.querySelector('.info');
+    cajas.forEach(c => c.checked = !p.excl.has(c.value));
+    const fuera = cajas.filter(c => !c.checked).length;
+    info.textContent = `${cajas.length - fuera} de ${cajas.length}`;
+    info.classList.toggle('fuera', fuera > 0);
+    const antes = $(p.filtro).value;
+    fillSelect(p.filtro, p.todas, activas().map(s => s[p.campo]).filter(Boolean));
+    $(p.filtro).value = antes;
+    if ($(p.filtro).selectedIndex < 0) $(p.filtro).value = '';  // lo filtrado quedó excluido
+  }
+  render(); resumen();
+}
+function marcar(p, cajas, incluir) {
+  cajas.forEach(c => incluir ? p.excl.delete(c.value) : p.excl.add(c.value));
+  try { localStorage.setItem(p.guardar, JSON.stringify([...p.excl])) } catch {}
+  aplicarExcluidas();
+}
+function buscarEn(p) {
+  const q = p.el.querySelector('.buscar').value.trim().toLowerCase();
+  p.el.querySelectorAll('.lista label').forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q));
+  p.el.querySelector('.todas').textContent = q ? 'Marcar encontradas' : 'Marcar todas';
+  p.el.querySelector('.ninguna').textContent = q ? 'Desmarcar encontradas' : 'Desmarcar todas';
+}
+
+function fillSelect(sel, all, vals) {
+  $(sel).innerHTML = `<option value="">${all}</option>` +
+    [...new Set(vals)].sort().map(v => `<option>${esc(v)}</option>`).join('');
+}
+
+const sum = (arr, k) => arr.reduce((a, s) => a + s[k], 0);
+function stateBar(o) {
+  const t = o.s0 + o.s1 + o.s2 + o.s3;
+  if (!t) return '<div class="bar vacia" role="img" aria-label="Sin imágenes esperadas"></div>';
+  const txt = [['Aprobadas', o.s3], ['Por revisar', o.s1], ['Rechazadas', o.s2], ['Faltan', o.s0]].map(([l, v]) => `${l}: ${miles(v)} · ${pctTxt(v, t)}`).join('\n');
+  // Un rechazo entre miles mediría menos de un píxel: ancho mínimo para que se vea
+  return `<div class="bar" role="img" aria-label="${txt}" data-tip="${txt}">` +
+    [['s3', o.s3], ['s1', o.s1], ['s2', o.s2]].filter(([, v]) => v).map(([c, v]) => `<i style="width:${v / t * 100}%;background:var(--${c})${c === 's2' ? ';min-width:4px' : ''}"></i>`).join('') + `</div>`;
+}
+function agg(list) {
+  const o = {}; for (const k of ['items','cargadas','esperadas','s0','s1','s2','s3','itemsOk']) o[k] = sum(list, k);
+  o.n = list.length; o.noCreado = list.filter(s => s.status === 'NO CREADO').length;
+  o.completos = list.filter(s => s.esperadas && s.cargadas >= s.esperadas).length;
+  return o;
+}
+
+function render() {
+  const fp = $('#fPartner').value, fb = $('#fBts').value, fc = $('#fCat').value, fs = $('#fStatus').value, fr = $('#fRech').value, ft = $('#fText').value.trim().toLowerCase();
+  // "Sin rechazos" solo cuenta tareas que ya tienen items (las no creadas no tienen nada que revisar)
+  const rech = s => fr === 'sin' ? s.items && !s.s2 : fr === 'con' ? s.s2 > 0 : fr === 'rev' ? s.s1 > 0 : true;
+  const scope = activas().filter(s => (!fb || s.bts === fb) && (!fc || s.cat === fc) && (!fs || s.status === fs) && rech(s)
+    && (!ft || (s.st + ' ' + s.bts + ' ' + s.desc + ' ' + s.id).toLowerCase().includes(ft)));
+  const t = agg(scope.filter(s => !fp || s.partner === fp));
+  const foco = document.activeElement?.dataset.foco;  // al redibujar no se pierde el foco del teclado
+  $('#tip').hidden = true;
+  $('#limpiar').hidden = !(fp || fb || fc || fs || fr || ft);
+  // Las tarjetas con filtro son botones: muestran abajo justo esas tareas
+  $('#kpis').innerHTML = [
+    ['Cumplimiento', pctTxt(t.cargadas, t.esperadas), `${miles(t.cargadas)} de ${miles(t.esperadas)}`, 'Imágenes cargadas de las esperadas'],
+    ['Aprobadas', pctTxt(t.s3, t.esperadas), `${miles(t.s3)} de ${miles(t.esperadas)}`, 'Imágenes aprobadas de las esperadas'],
+    ['Items aprobados', pctTxt(t.itemsOk, t.items), `${miles(t.itemsOk)} de ${miles(t.items)}`, 'Items con todas sus imágenes aprobadas'],
+    ['Por revisar', miles(t.s1), 'imágenes', 'Imágenes cargadas que esperan revisión', '#fRech', 'rev', t.s1],
+    ['Rechazadas', miles(t.s2), 'imágenes', 'Imágenes rechazadas que hay que volver a cargar', '#fRech', 'con', t.s2, true],
+    ['No creadas', miles(t.noCreado), `de ${miles(t.n)} tareas`, 'Statements que todavía no existen en el portal', '#fStatus', 'NO CREADO', t.noCreado, true],
+  ].map(([l, v, sub, tip, f, val, hay, mal]) => {
+    const puesto = f && $(f).value === val, tag = hay || puesto ? 'button' : 'div';
+    return `<div class="kpi"><${tag} class="${mal && hay ? 'mal' : ''}" data-tip="${tip}"${tag === 'button' ? ` data-foco="kpi ${l}" data-f="${f}" data-v="${val}" aria-pressed="${puesto}"` : ''}>
+      <span>${l}</span><b>${v}</b><small>${sub}</small></${tag}></div>`;
+  }).join('');
+
+  const parts = Map.groupBy ? Map.groupBy(scope, s => s.partner) : scope.reduce((m, s) => m.set(s.partner, [...(m.get(s.partner) || []), s]), new Map());
+  const cant = (v, l, mal) => `<td class="n ${v ? '' : 'cero'}" data-l="${l}"><span class="${v && mal ? 'mal-n' : ''}">${miles(v)}</span></td>`;
+  $('#partners').innerHTML = [...parts].map(([p, list]) => [p, agg(list)])
+    .sort((a, b) => !!b[1].esperadas - !!a[1].esperadas || pct(b[1].cargadas, b[1].esperadas) - pct(a[1].cargadas, a[1].esperadas))
+    .map(([p, a]) => `<tr data-p="${esc(p)}">
+      <td class="nombre"><button class="plano" data-foco="partner ${esc(p)}" data-tip="${esc(p)}" aria-pressed="${p === fp}">${esc(corto(p))}</button></td>
+      <td class="barra">${stateBar(a)}</td>
+      <td class="n cumpl fuerte">${pctTxt(a.cargadas, a.esperadas)}</td>
+      <td class="n" data-l="Aprobadas">${pctTxt(a.s3, a.esperadas)}</td>
+      ${cant(a.s1, 'Por revisar')}${cant(a.s2, 'Rechazadas', true)}
+      <td class="n" data-l="Completas">${a.completos} de ${a.n}</td>
+    </tr>`).join('') || '<tr><td colspan="7" class="nada">Sin partners con estos filtros</td></tr>';
+
+  const rows = scope.filter(s => !fp || s.partner === fp)
+    .sort((a, b) => (a[sortK] > b[sortK] ? 1 : a[sortK] < b[sortK] ? -1 : 0) * sortDir);
+  $('#count').textContent = miles(rows.length);
+  document.querySelectorAll('th[data-k]').forEach(th => th.dataset.k === sortK
+    ? th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending') : th.removeAttribute('aria-sort'));
+  $('#tbody').innerHTML = rows.map(s => `<tr class="st" data-i="${statements.indexOf(s)}">
+      <td class="chk"><label><input type="checkbox" aria-label="Seleccionar ${esc(s.st)} ${esc(s.bts)} ${esc(s.cat)}" ${sel.has(s.k) ? 'checked' : ''}></label></td>
+      <td><button class="plano abrir" aria-expanded="false">${esc(s.desc || s.st)}</button>
+        <span class="mut bajo">${esc(s.st)}${s.bts ? ' · ' + esc(s.bts) : ''}${s.id ? ` · <a href="${DETALLE}${encodeURIComponent(s.id)}" target="_blank" rel="noopener">ID ${esc(s.id)}</a>` : ''}</span>
+        <span class="mut bajo movil">${esc(corto(s.partner))} · ${esc(s.status)} · ${s.cargadas} de ${s.esperadas}</span></td>
+      <td class="partner"><span class="corta" data-tip="${esc(s.partner)}">${esc(corto(s.partner))}</span></td>
+      <td class="cat"><span class="corta" data-tip="${esc(s.cat)}">${esc(s.cat)}</span></td>
+      <td class="oculta"><span class="tag ${s.status === 'NO CREADO' ? 'bad' : s.status === 'Approved' ? 'ok' : ''}">${esc(s.status)}</span></td>
+      <td class="n oculta">${s.items}</td><td class="n oculta">${s.cargadas} de ${s.esperadas}</td>
+      <td class="n fuerte">${pctTxt(s.cargadas, s.esperadas)}</td>
+      <td class="oculta"><div class="estados">${stateBar(s)}<span class="n">${pctTxt(s.s3, s.esperadas)}</span></div></td></tr>`).join('')
+    || '<tr><td colspan="9" class="nada">Sin tareas con estos filtros</td></tr>';
+  if (foco) [...document.querySelectorAll('[data-foco]')].find(e => e.dataset.foco === foco)?.focus({ preventScroll:true });
+}
+
+// Mensaje para reportes: statement > BTS > categorías (en el orden en que se marcaron)
+function resumen() {
+  const marcadas = [...sel].map(k => statements.find(s => s.k === k)).filter(s => s && activa(s))
+    .sort((a, b) => a.st.localeCompare(b.st) || a.bts.localeCompare(b.bts));
+  let st, bts, msg = '';
+  const soloIds = $('#formato').value === 'ids';
+  // Solo IDs: uno por línea; las tareas sin ID (statements no creados) no tienen nada que poner
+  if (soloIds) msg = marcadas.filter(s => s.id).map(s => s.id).join('\n');
+  else for (const s of marcadas) {
+    if (s.st !== st) { msg += `${msg && '\n'}>STATEMENT NUMBER: ${s.st}\n`; st = s.st; bts = null }
+    if (s.bts !== bts) { msg += `    >BTS: ${s.bts || '—'}\n`; bts = s.bts }
+    msg += `      *${s.cat}\n`;
+  }
+  const n = f => new Set(marcadas.map(f)).size;
+  $('#selCount').textContent = `Seleccionadas: ${marcadas.length} tareas · ${n(s => s.bts)} BTS · ${n(s => s.st)} statements`
+    + (soloIds && marcadas.some(s => !s.id) ? ` · ${marcadas.filter(s => !s.id).length} sin ID` : '');
+  $('#mensaje').value = msg.trimEnd();
+  $('#copiar').textContent = 'Copiar mensaje';
+  $('#resumen').hidden = !marcadas.length;
+}
+
+function estado(r) {
+  const [car, esp, apr] = ['Imagenes cargadas', 'Imagenes esperadas', 'Imagenes aprobadas'].map(k => num(r[k]));
+  return num(r['Imagenes rechazadas']) ? 'Con rechazo' : !car ? 'Sin imágenes' : car < esp ? 'Incompleto'
+    : num(r['Imagenes pendientes']) ? 'Pendiente de revisión' : apr >= esp ? 'Aprobado' : '?';
+}
+
+function toggleItems(tr) {
+  const abierta = tr.nextElementSibling?.classList.contains('items');
+  tr.querySelector('.abrir').setAttribute('aria-expanded', !abierta);
+  if (abierta) return tr.nextElementSibling.remove();
+  const s = statements[tr.dataset.i];
+  tr.insertAdjacentHTML('afterend', `<tr class="items"><td colspan="9"><table><tr><th>Item</th><th class="n">Cargadas</th><th class="n">Esperadas</th><th class="n">Faltan</th><th>Estado</th></tr>` +
+    (s.detalle.map(r => `<tr><td>${esc(r['Nombre del item'])}</td><td class="n">${esc(r['Imagenes cargadas'])}</td>
+      <td class="n">${esc(r['Imagenes esperadas'])}</td><td class="n">${esc(r['Imagenes faltantes'])}</td><td><span class="${estado(r) === 'Con rechazo' ? 'mal-n' : ''}">${estado(r)}</span></td></tr>`).join('')
+      || '<tr><td colspan="5" class="mut">Sin items</td></tr>') + `</table></td></tr>`);
+}
+
+// El script guarda UTF-8; si el CSV se volvió a guardar en Excel queda en Windows-1252
+function decode(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf) }
+  catch { return new TextDecoder('windows-1252').decode(buf) }
+}
+async function readFiles(files) {
+  avisar('');
+  for (const f of files) load(decode(await f.arrayBuffer()), f.name, f.lastModified);
+}
+$('#file').onchange = e => { readFiles([...e.target.files]); e.target.value = '' };
+$('#clear').onclick = () => { archivos = []; sel.clear(); avisar(''); build() };
+document.ondragover = e => { e.preventDefault(); document.body.classList.add('over') };
+document.ondragleave = () => document.body.classList.remove('over');
+document.ondrop = e => { e.preventDefault(); document.body.classList.remove('over'); readFiles([...e.dataTransfer.files]) };
+['#fPartner', '#fBts', '#fCat', '#fStatus', '#fRech'].forEach(s => $(s).onchange = render);
+$('#fText').oninput = render;
+for (const p of paneles) {
+  const visibles = () => p.el.querySelectorAll('.lista label:not([hidden]) input');
+  p.el.querySelector('.buscar').oninput = () => buscarEn(p);
+  p.el.querySelector('.lista').onchange = e => marcar(p, [e.target], e.target.checked);
+  p.el.querySelector('.todas').onclick = () => marcar(p, visibles(), true);
+  p.el.querySelector('.ninguna').onclick = () => marcar(p, visibles(), false);
+}
+$('#limpiar').onclick = () => { ['#fPartner', '#fBts', '#fCat', '#fStatus', '#fRech', '#fText'].forEach(s => $(s).value = ''); render() };
+$('#kpis').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  $(b.dataset.f).value = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.v; render() };
+$('#partners').onclick = e => { const c = e.target.closest('tr[data-p]'); if (!c) return;
+  $('#fPartner').value = $('#fPartner').value === c.dataset.p ? '' : c.dataset.p; render() };
+$('#tbody').onchange = e => { const k = statements[e.target.closest('tr.st').dataset.i].k;
+  e.target.checked ? sel.add(k) : sel.delete(k); resumen() };
+$('#formato').onchange = resumen;
+$('#selClear').onclick = () => { sel.clear(); render(); resumen() };
+$('#copiar').onclick = () => {
+  $('#mensaje').select();  // execCommand no pide permisos; si falla, queda listo para Ctrl+C
+  $('#copiar').textContent = document.execCommand('copy') ? '¡Copiado!' : 'Presiona Ctrl+C';
+};
+$('#tbody').onclick = e => { if (e.target.closest('.chk, a')) return; const tr = e.target.closest('tr.st'); if (tr) toggleItems(tr) };
+document.querySelectorAll('th[data-k]').forEach(th => { th.innerHTML = `<button>${th.textContent}</button>`; th.onclick = () => {
+  sortDir = sortK === th.dataset.k ? -sortDir : 1; sortK = th.dataset.k; render() } });
+
+// Paneles de incluidas: se cierran con un clic afuera o Escape
+document.addEventListener('click', e => document.querySelectorAll('.incluir[open]').forEach(d => { if (!d.contains(e.target)) d.open = false }));
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; $('#tip').hidden = true;
+  document.querySelectorAll('.incluir[open]').forEach(d => { d.open = false; d.querySelector('summary').focus() }) });
+
+function mostrarTip(e) {
+  const el = e.target.closest?.('[data-tip]'), t = $('#tip');
+  t.hidden = !el || !!el.closest('.incluir[open]');
+  if (t.hidden) return;
+  t.textContent = el.dataset.tip;
+  const r = el.getBoundingClientRect(), arriba = r.top - t.offsetHeight - 8;
+  t.style.left = Math.max(8, Math.min(r.left + r.width / 2 - t.offsetWidth / 2, innerWidth - t.offsetWidth - 8)) + 'px';
+  t.style.top = (arriba < 8 ? r.bottom + 8 : arriba) + 'px';
+}
+document.addEventListener('pointerover', mostrarTip);
+document.addEventListener('focusin', mostrarTip);
+document.addEventListener('scroll', () => $('#tip').hidden = true, true);
+</script>
+</body>
+</html>

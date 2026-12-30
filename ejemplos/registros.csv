@@ -1,0 +1,10 @@
+﻿Statement number;Partner;BTS;Item Category;Description;Start at;Process status;item;Nombre del item;Imagenes cargadas;Imagenes esperadas;Imagenes faltantes;Cumplimiento (%);Items sin imagenes (estado 0);Items pendientes (estado 1);Items con rechazo (estado 2);Items aprobados (estado 3);Items estado desconocido;Imagenes pendientes;Imagenes aprobadas;Imagenes rechazadas;Imagenes estado desconocido
+ST-0001;PROVEEDOR UNO;SITIO001;INFRAESTRUCTURA;SITIO001 - INFRAESTRUCTURA;2026;Approved;1001;Fachada;4;4;0;100.0;;;;;;0;4;0;
+ST-0001;PROVEEDOR UNO;SITIO001;INFRAESTRUCTURA;SITIO001 - INFRAESTRUCTURA;2026;Approved;1001;Tablero;3;3;0;100.0;;;;;;0;3;0;
+ST-0001;PROVEEDOR UNO;SITIO002;RADIO;SITIO002 - RADIO;2026;Uploaded;1002;Antenas;6;6;0;100.0;;;;;;4;2;0;
+ST-0001;PROVEEDOR UNO;SITIO002;RADIO;SITIO002 - RADIO;2026;Uploaded;1002;Cableado;2;4;2;50.0;;;;;;1;1;0;
+ST-0002;PROVEEDOR DOS;SITIO003;INFRAESTRUCTURA;SITIO003 - INFRAESTRUCTURA;2026;Uploading;1003;Fachada;3;4;1;75.0;;;;;;1;1;1;
+ST-0002;PROVEEDOR DOS;SITIO003;INFRAESTRUCTURA;SITIO003 - INFRAESTRUCTURA;2026;Uploading;1003;Tablero;0;3;3;0.0;;;;;;0;0;0;
+ST-0002;PROVEEDOR DOS;SITIO004;MICROONDAS;SITIO004 - MICROONDAS;2026;Uploaded;1004;Enlace;5;5;0;100.0;;;;;;0;4;1;
+ST-0003;PROVEEDOR TRES;SITIO005;RADIO;SITIO005 - RADIO;2026;New;1005;Antenas;0;6;6;0.0;;;;;;0;0;0;
+ST-0004;;;;;;NO CREADO;;;;;;;;;;;;;;;

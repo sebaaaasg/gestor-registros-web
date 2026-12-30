@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestor de registros</title>
+<!--
+  Pantalla de gestor.py, estilo Ajustes de macOS. Pregunta de cada panel: ¿qué lista mando y cómo va?
+  Azul solo para selección y acción principal. En los conteos: verde aprobado, amarillo por revisar, rojo rechazado.
+  Los textos del portal se escriben siempre con textContent: no son de confianza.
+-->
+<style>
+  :root {
+    color-scheme:light dark;
+    --page:light-dark(#f5f5f7,#1e1e20); --side:light-dark(#e9e9ec,#28282b); --card:light-dark(#fff,#2a2a2d);
+    --campo:light-dark(#fff,#1f1f22); --boton:light-dark(#fff,#48484c); --hover:light-dark(rgb(0 0 0/.05),rgb(255 255 255/.08));
+    --pista:light-dark(#e3e3e7,#3a3a3e); --ink:light-dark(#1d1d1f,#f5f5f7); --mut:light-dark(#636368,#a7a7ae);
+    --line:light-dark(rgb(0 0 0/.09),rgb(255 255 255/.1)); --line2:light-dark(rgb(0 0 0/.17),rgb(255 255 255/.18));
+    --acc:light-dark(#0067d8,#0a6fe0); --acc-t:light-dark(#0067d8,#5aaaff); --onacc:#fff;
+    --rojo:light-dark(#c9252d,#ff7a75); --rojo-f:light-dark(#d0302f,#d63b38); --verde:light-dark(#1b7a3d,#4fd07c); --ambar:light-dark(#8a5a00,#ffc53d);
+    --ambar-f:light-dark(#fff4d6,#423612);
+    --sombra:0 .5px 1.5px light-dark(rgb(0 0 0/.14),rgb(0 0 0/.4));
+  }
+  * { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:light-dark(#bcbcc2,#66666c) transparent }
+  [hidden] { display:none !important }
+  html, body { height:100% }
+  body { margin:0; display:grid; grid-template-columns:208px minmax(0,1fr); overflow:hidden; background:var(--page); color:var(--ink);
+         font:13px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif }
+  button, input, textarea { font:inherit; color:inherit }
+  :focus-visible { outline:3px solid color-mix(in srgb,var(--acc-t) 55%,transparent); outline-offset:1px }
+  svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round }
+  .mut { color:var(--mut) } .sep { flex:1 }
+  .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+
+  nav { padding:16px 10px; background:var(--side); border-right:1px solid var(--line); user-select:none; overflow:auto }
+  nav h2 { margin:18px 10px 5px; font-size:11px; font-weight:600; color:var(--mut) } nav h2:first-child { margin-top:0 }
+  nav button { display:flex; align-items:center; gap:9px; width:100%; height:32px; padding:0 10px; border:0; border-radius:7px; background:none; text-align:left }
+  nav svg { color:var(--acc-t) }
+  nav button:hover { background:var(--hover) }
+  nav button[aria-current] { background:var(--acc); color:var(--onacc) } nav button[aria-current] svg { color:inherit }
+  nav i { width:8px; height:8px; margin-left:auto; border-radius:50%; background:var(--acc-t) }
+  nav [aria-current] i { background:var(--onacc) }
+  nav i[data-tono=espera] { background:#f0a800; box-shadow:0 0 0 2px var(--side) }
+
+  main { overflow:auto; scrollbar-gutter:stable }
+  .panel { display:flex; flex-direction:column; gap:12px; min-height:100%; padding:18px 14px 18px 24px }
+  .panel > * { flex:none }
+  .cab { display:flex; align-items:center; gap:8px; min-height:30px }
+  h1 { margin:0; font-size:20px; font-weight:600; letter-spacing:-.01em }
+  .pegado { position:sticky; bottom:0; z-index:2; margin:0 -4px -18px; padding:0 4px 18px; background:var(--page) }
+  .cab + .ayuda { margin:-8px 0 0; color:var(--mut) }
+
+  .btn { height:28px; padding:0 13px; border:1px solid var(--line2); border-radius:7px; background:var(--boton); box-shadow:var(--sombra); white-space:nowrap }
+  .btn:hover { background:color-mix(in srgb,var(--boton) 94%,var(--ink)) } .btn:active { background:color-mix(in srgb,var(--boton) 86%,var(--ink)) }
+  .btn.pri { background:var(--acc); border-color:transparent; color:var(--onacc) } .btn.pri:hover { background:color-mix(in srgb,var(--acc) 90%,#000) }
+  .btn.mal { color:var(--rojo) } .btn.pri.mal { background:var(--rojo-f); color:#fff } .btn.pri.mal:hover { background:color-mix(in srgb,var(--rojo-f) 90%,#000) }
+  :disabled { cursor:default } .btn:disabled, fieldset:disabled .fila { opacity:.5 } fieldset:disabled .fila .btn { opacity:1 }
+
+  fieldset { margin:0; padding:0; border:0; min-width:0 }
+  .card { border:1px solid var(--line); border-radius:10px; background:var(--card); overflow:hidden }
+  .fila { display:flex; align-items:center; gap:10px; min-height:42px; padding:6px 12px; border-top:1px solid var(--line) }
+  .card > .fila:first-child, fieldset > .fila:first-child { border-top:0 }
+  .fila > .rot { flex:none }
+  .fila.formato { min-height:32px; font-size:12px; color:var(--mut) }
+  input[type=text], input[type=number] { height:28px; padding:0 9px; border:1px solid var(--line2); border-radius:7px; background:var(--campo) }
+  .fila input[type=text] { flex:1; min-width:0 } input[type=number] { width:64px }
+  textarea { display:block; width:100%; min-height:70px; padding:10px 12px; border:0; background:var(--campo); resize:vertical; white-space:pre; overflow:auto;
+             font:12.5px/1.6 "Cascadia Mono",Consolas,monospace }
+  textarea:focus-visible, pre:focus-visible, .tabla:focus-visible { outline-offset:-3px }
+  textarea:disabled { color:var(--mut) }
+  .formato + textarea, .fila + textarea { border-top:1px solid var(--line) }
+
+  .seg { display:inline-flex; padding:2px; border-radius:8px; background:var(--pista) }
+  .seg label { position:relative; padding:3px 14px; border-radius:6px; white-space:nowrap }
+  .seg input { position:absolute; inset:0; margin:0; opacity:0 }
+  .seg label:has(:checked) { background:light-dark(#fff,#68686d); box-shadow:var(--sombra); font-weight:600 }
+  .seg label:has(:focus-visible) { outline:3px solid color-mix(in srgb,var(--acc-t) 55%,transparent) }
+  .centro { display:flex; justify-content:center }
+  [role=switch] { appearance:none; flex:none; width:36px; height:21px; margin:0; padding:2px; border-radius:11px; background:light-dark(#b9b9bf,#5b5b60); transition:background .18s }
+  [role=switch]::before { content:""; display:block; width:17px; height:17px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgb(0 0 0/.3); transition:translate .18s }
+  [role=switch]:checked { background:var(--acc) } [role=switch]:checked::before { translate:15px }
+
+  .franja { display:flex; align-items:center; gap:10px; min-height:44px; padding:7px 8px 7px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card) }
+  .franja .ico { width:16px; height:16px; flex:none; display:grid; place-items:center; font-weight:700; color:var(--mut) }
+  .franja .ico::before { content:"○" }
+  .franja .texto { flex:1; min-width:0; overflow-wrap:anywhere } .franja .tiempo { color:var(--mut); font-variant-numeric:tabular-nums }
+  .franja:is([data-tono=trabajando],[data-tono=cancelando]) .ico::before { content:""; width:14px; height:14px; border:2px solid var(--pista); border-top-color:var(--acc-t); border-radius:50%; animation:girar .8s linear infinite }
+  .franja[data-tono=bien] .ico { color:var(--verde) } .franja[data-tono=bien] .ico::before { content:"✓" }
+  .franja[data-tono=mal] .ico { color:var(--rojo) } .franja[data-tono=mal] .ico::before { content:"▲" }
+  .franja[data-tono=cancelado] .ico::before { content:"✕" }
+  .franja[data-tono=espera] { background:var(--ambar-f); border-color:color-mix(in srgb,var(--ambar) 40%,transparent) }
+  .franja[data-tono=espera] .texto { font-weight:600 } .franja[data-tono=espera] .ico { color:var(--ambar) } .franja[data-tono=espera] .ico::before { content:"!" }
+  .franja[data-tono=espera] .tiempo { color:inherit }
+  @keyframes girar { to { rotate:1turn } }
+
+  .panel > .vista { flex:1 1 0; min-height:190px; display:flex; flex-direction:column }
+  .vista > .fila { min-height:32px; font-size:12px; color:var(--mut) }
+  .vista > .fila.nota { font-size:13px; padding:9px 12px }
+  .vista > textarea { flex:1; resize:none; min-height:60px }
+  pre { flex:1; min-height:0; margin:0; padding:10px 12px; overflow:auto; border-top:1px solid var(--line); background:var(--campo); white-space:pre-wrap; overflow-wrap:anywhere;
+        font:12px/1.6 "Cascadia Mono",Consolas,monospace }
+  .vista > pre:first-child { border-top:0 }
+  .nada { margin:auto; color:var(--mut) }
+
+  .tabla { flex:1; min-height:0; overflow:auto }
+  table { table-layout:fixed; border-collapse:separate; border-spacing:0; min-width:100% }
+  th { position:sticky; top:0; z-index:1; height:32px; padding:0 10px; background:var(--card); border-bottom:1px solid var(--line2); font-size:12px; font-weight:500; color:var(--mut); text-align:left }
+  td { height:30px; padding:0 10px; font-size:12.5px }
+  th, td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  tr.par td { background:light-dark(#f7f7f9,#303034) } tr.hueco td { height:inherit; padding:0 }
+  .n { text-align:right; font-variant-numeric:tabular-nums } td.cero { color:var(--mut) }
+  td.verde { color:var(--verde); font-weight:600 } td.ambar { color:var(--ambar); font-weight:600 } td.rojo { color:var(--rojo); font-weight:600 }
+
+  dialog { width:min(460px,calc(100vw - 48px)); max-height:calc(100vh - 80px); padding:20px; border:1px solid var(--line2); border-radius:14px; background:var(--page); color:var(--ink); box-shadow:0 24px 60px rgb(0 0 0/.35) }
+  dialog[open] { display:flex; flex-direction:column; gap:12px; animation:bajar .2s ease-out }
+  dialog::backdrop { background:rgb(0 0 0/.28) }
+  dialog h2 { margin:0; font-size:15px; font-weight:600 } dialog p { margin:0; white-space:pre-line; overflow:auto; overflow-wrap:anywhere }
+  dialog .pie { display:flex; justify-content:flex-end; gap:8px; margin-top:4px }
+  dialog .lista { overflow:auto; min-height:80px } .lista label { display:flex; align-items:center; gap:9px; padding:8px 12px; border-top:1px solid var(--line) }
+  .lista label:first-child { border-top:0 } .lista label:hover { background:var(--hover) }
+  .lista input { width:16px; height:16px; margin:0; flex:none; accent-color:var(--acc) }
+  @keyframes bajar { from { opacity:0; translate:0 -14px } }
+  @media (prefers-reduced-motion:reduce) { *, *::before { animation:none !important; transition:none !important } }
+</style>
+</head>
+<body>
+<nav aria-label="Tareas">
+  <h2>Escribir en el portal</h2>
+  <button data-ir="crear"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5.2v5.6M5.2 8h5.6"/></svg>Crear</button>
+  <button data-ir="actualizar"><svg viewBox="0 0 16 16"><path d="m10.5 2.8 2.7 2.7L5.7 13H3v-2.700z"/></svg>Actualizar</button>
+  <button data-ir="partner"><svg viewBox="0 0 16 16"><circle cx="8" cy="5.300" r="2.600"/><path d="M2.800 13.500c.6-2.700 2.700-4 5.200-4s4.600 1.300 5.200 4"/></svg>Partner</button>
+  <button data-ir="desactivar"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m3.900 3.900 8.200 8.200"/></svg>Desactivar</button>
+  <h2>Consultar</h2>
+  <button data-ir="lectura"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.300"/><path d="m10.300 10.300 3.200 3.200"/></svg>Lectura</button>
+  <button data-ir="checklist"><svg viewBox="0 0 16 16"><path d="m2.500 4 1.100 1.100L5.500 3M2.500 10.500l1.100 1.100 1.900-2.100M8 4.300h5.500M8 10.800h5.500"/></svg>Checklist</button>
+</nav>
+<main></main>
+
+<template id="tFranja">
+  <div class="franja" data-tono="listo">
+    <span class="ico" aria-hidden="true"></span><span class="texto" aria-live="polite"></span><span class="tiempo"></span>
+    <button class="btn pri" data-hacer="continuar" hidden>Continuar</button>
+    <button class="btn" data-hacer="cancelar" hidden>Cancelar</button>
+  </div>
+</template>
+
+<template id="tEscritura">
+  <section class="panel">
+    <div class="cab"><h1></h1><span class="sep"></span><button class="btn" data-hacer="abrir">Abrir resultados</button></div>
+    <p class="ayuda"></p>
+    <fieldset class="card">
+      <div class="fila formato"></div>
+      <textarea name="texto" rows="8" spellcheck="false"></textarea>
+      <div class="fila pozos">
+        <label class="rot" for="pozos">Pozos Num</label><span class="sep"></span>
+        <input type="number" name="numero" min="1" value="1" aria-label="Número de pozos" hidden>
+        <button type="button" class="btn" data-hacer="categorias" hidden>Elegir categorías…</button>
+        <input type="checkbox" role="switch" id="pozos" name="pozos">
+      </div>
+    </fieldset>
+    <div class="aqui"></div>
+    <div class="card vista"><div class="fila">Actividad</div><pre tabindex="0" aria-label="Actividad"></pre></div>
+    <fieldset class="cab pegado">
+      <button class="btn mal" data-guardar="todos"></button><span class="sep"></span>
+      <button class="btn" data-guardar="uno"></button><button class="btn pri" data-guardar="no"></button>
+    </fieldset>
+  </section>
+</template>
+
+<template id="tLectura">
+  <section class="panel">
+    <div class="cab"><h1>Lectura</h1><span class="sep"></span>
+      <button class="btn" data-hacer="abrir">Abrir resultados</button>
+      <fieldset class="cab"><button class="btn" data-hacer="refrescar" title="Repite la última consulta trayendo todo del portal">Actualizar lectura</button>
+      <button class="btn pri" data-hacer="consultar">Consultar</button></fieldset></div>
+    <fieldset class="card">
+      <div class="fila"><span class="rot">Buscar por</span><span class="seg tipos"></span><span class="sep"></span><button type="button" class="btn" data-hacer="importar">Importar TXT…</button></div>
+      <textarea name="texto" rows="4" spellcheck="false" aria-label="Lista a consultar, uno por línea" placeholder="Uno por línea"></textarea>
+      <div class="fila"><label class="rot" for="destino">Guardar en</label><input type="text" id="destino" name="destino" spellcheck="false"><button type="button" class="btn" data-hacer="carpeta">Elegir…</button></div>
+      <div class="fila"><label class="rot" for="omitir">Omitir categorías que contengan</label><input type="text" id="omitir" name="omitir" placeholder="Separadas con comas" spellcheck="false"></div>
+    </fieldset>
+    <div class="aqui"></div>
+    <div class="centro"><span class="seg vistas"></span></div>
+    <div class="card vista" data-vista="Actividad"><pre tabindex="0" aria-label="Actividad"></pre></div>
+    <div class="card vista" data-vista="Registros"><div class="tabla" tabindex="0" aria-label="Registros"></div></div>
+  </section>
+</template>
+
+<template id="tChecklist">
+  <section class="panel">
+    <div class="cab"><h1>Checklist</h1><span class="sep"></span>
+      <fieldset class="cab"><button class="btn pri" data-hacer="consultar">Consultar</button></fieldset></div>
+    <p class="ayuda">Imágenes cargadas, faltantes y estados de aprobación. No se guardan resultados.</p>
+    <fieldset class="card">
+      <div class="fila"><span class="rot">Buscar por</span><span class="seg tipos"></span><span class="sep"></span><button type="button" class="btn" data-hacer="importar">Importar TXT…</button></div>
+      <textarea name="texto" rows="4" spellcheck="false" aria-label="Lista a consultar, uno por línea" placeholder="Uno por línea"></textarea>
+    </fieldset>
+    <div class="aqui"></div>
+    <div class="centro"><span class="seg vistas"></span></div>
+    <div class="card vista" data-vista="Actividad"><pre tabindex="0" aria-label="Actividad"></pre></div>
+    <div class="card vista" data-vista="Resumen"><div class="tabla" tabindex="0" aria-label="Resumen"></div></div>
+    <fieldset class="card vista" data-vista="Ítems a omitir">
+      <div class="fila nota"><span>Un texto por línea. Se omiten los ítems cuyo nombre lo contenga: no suman fotos ni estados. Vale desde la siguiente consulta.</span><span class="sep"></span><button type="button" class="btn" data-lista="omisiones">Guardar lista</button></div>
+      <textarea name="omisiones" spellcheck="false" aria-label="Ítems a omitir"></textarea></fieldset>
+    <fieldset class="card vista" data-vista="Categorías y tags">
+      <div class="fila nota"><span>Una regla por línea: Categoría=Tag. Se busca el texto dentro de la categoría y gana la primera que coincida; sin coincidencia, OTROS.</span><span class="sep"></span><button type="button" class="btn" data-lista="tags">Guardar tags</button></div>
+      <textarea name="tags" spellcheck="false" aria-label="Categorías y tags"></textarea></fieldset>
+  </section>
+</template>
+
+<script>
+const $ = (sel, en = document) => en.querySelector(sel), $$ = (sel, en = document) => [...en.querySelectorAll(sel)];
+const main = $('main'), paneles = {}, vistos = {}, tablas = {}, cargadas = {};
+const crear = (tag, datos = {}, ...hijos) => { const e = Object.assign(document.createElement(tag), datos); e.append(...hijos); return e; };
+let categorias = null;  // Item Category con Pozos Num; null = la opción por defecto
+
+// ----- hojas (avisos y confirmaciones) -----
+function hoja({ titulo, texto, contenido, botones }) {
+  return new Promise(listo => {
+    const h2 = crear('h2', { id: 'h' + Date.now(), textContent: titulo }), pie = crear('div', { className: 'pie' });
+    const d = crear('dialog', {}, h2, ...(texto ? [crear('p', { textContent: texto })] : []), ...(contenido ? [contenido] : []), pie);
+    d.setAttribute('aria-labelledby', h2.id);
+    for (const [nombre, valor, clase = '', foco] of botones)
+      pie.append(crear('button', { className: 'btn ' + clase, textContent: nombre, autofocus: !!foco, onclick: () => d.close(valor) }));
+    d.onclose = () => { d.remove(); listo(d.returnValue === 'si'); };
+    document.body.append(d);
+    d.showModal();
+  });
+}
+const avisar = (titulo, texto) => hoja({ titulo, texto, botones: [['Aceptar', 'si', 'pri', true]] });
+
+async function pedir(nombre, ...datos) {
+  try {
+    const r = await pywebview.api[nombre](...datos);
+    if (r?.aviso) { await avisar(...r.aviso); return null; }
+    return r;
+  } catch (error) { await avisar('No se pudo completar', error.message || String(error)); return null; }
+}
+
+// ----- tabla: solo dibuja las filas visibles (Lectura pasa de 10 000) -----
+const ALTO = 30, COLOR = [[/aprobad/i, 'verde'], [/pendiente/i, 'ambar'], [/rechaz/i, 'rojo']];
+function hacerTabla(caja, columnas, vacio) {
+  const numerica = columnas.map(c => /^(Imagenes|Items|Cumplimiento)/.test(c)), color = columnas.map(c => COLOR.find(([r]) => r.test(c))?.[1]);
+  const corto = caja.closest('[data-vista=Resumen]') ? c => c.replace(/^Imagenes (.)/, (_, l) => l.toUpperCase()) : c => c;
+  const anchos = columnas.map(c => /Description|Nombre del item/.test(c) ? 320 : /Partner|Category/.test(c) ? 190 : /Statement/.test(c) ? 150 : Math.max(80, corto(c).length * 7.2 + 24));
+  const nada = crear('div', { className: 'nada', textContent: vacio }), cuerpo = crear('tbody');
+  const tabla = crear('table', {}, crear('colgroup', {}, ...anchos.map(a => { const c = crear('col'); c.style.width = a + 'px'; return c; })),
+    crear('thead', {}, crear('tr', {}, ...columnas.map((c, i) => crear('th', { textContent: corto(c), title: c, scope: 'col', className: numerica[i] ? 'n' : '' })))), cuerpo);
+  tabla.style.width = anchos.reduce((a, b) => a + b) + 'px';
+  caja.append(nada, tabla);
+  let filas = [], desde = -1, hasta = -1;
+  const hueco = n => { const tr = crear('tr', { className: 'hueco' }, crear('td', { colSpan: columnas.length })); tr.style.height = n * ALTO + 'px'; return tr; };
+  function dibujar(forzar) {
+    const a = Math.max(0, Math.floor(caja.scrollTop / ALTO) - 10), b = Math.min(filas.length, a + Math.ceil(caja.clientHeight / ALTO) + 20);
+    if (!forzar && a === desde && b === hasta) return;
+    [desde, hasta] = [a, b];
+    cuerpo.replaceChildren(...(a ? [hueco(a)] : []), ...filas.slice(a, b).map((fila, k) => crear('tr', { className: (a + k) % 2 ? 'par' : '' },
+      ...fila.map((v, i) => crear('td', { textContent: v, title: v, className: numerica[i] ? 'n ' + (Number(v) ? color[i] || '' : 'cero') : '' })))),
+      ...(b < filas.length ? [hueco(filas.length - b)] : []));
+  }
+  caja.onscroll = () => dibujar();
+  new ResizeObserver(() => dibujar()).observe(caja);
+  return nuevas => { filas = nuevas; nada.hidden = !!filas.length; tabla.hidden = !filas.length; caja.style.display = filas.length ? '' : 'flex'; caja.scrollTop = 0; dibujar(true); };
+}
+
+// ----- armar los paneles -----
+function opciones(caja, nombre, lista, alCambiar) {  // control segmentado: lista de [valor, texto]
+  caja.setAttribute('role', 'radiogroup');
+  lista.forEach(([valor, texto], i) => caja.append(crear('label', {}, crear('input', { type: 'radio', name: nombre, value: valor, checked: !i, onchange: () => alCambiar(valor) }), texto)));
+}
+function agregar(clave, plantilla) {
+  const p = $('#' + plantilla).content.cloneNode(true).firstElementChild;
+  $('.aqui', p).replaceWith($('#tFranja').content.cloneNode(true));
+  p.dataset.clave = clave; p.hidden = true;
+  const vistas = $$('[data-vista]', p);
+  if (vistas.length) {
+    const ver = nombre => vistas.forEach(v => { v.hidden = v.dataset.vista !== nombre; });
+    opciones($('.vistas', p), clave + '-vista', vistas.map(v => [v.dataset.vista, v.dataset.vista]), ver);
+    ver(vistas[0].dataset.vista);
+  }
+  main.append(p);
+  return paneles[clave] = p;
+}
+const campo = (p, nombre) => $(`[name="${nombre}"]`, p);
+const elegido = p => $('.tipos :checked', p).value;
+
+function armar(datos) {
+  for (const clave of ['crear', 'actualizar', 'partner', 'desactivar']) {
+    const p = agregar(clave, 'tEscritura'), d = datos.escritura[clave];
+    $('h1', p).textContent = d.titulo; $('.ayuda', p).textContent = d.ayuda;
+    $('.formato', p).textContent = d.formato.split(';').join(' ; ');
+    campo(p, 'texto').value = d.texto; campo(p, 'texto').setAttribute('aria-label', 'Registros, uno por línea: ' + d.formato);
+    $$('[data-guardar]', p).forEach(b => { b.textContent = d.etiquetas[b.dataset.guardar] + (b.dataset.guardar === 'no' ? '' : '…'); });
+    if (clave === 'crear') $('[data-hacer=abrir]', p).remove(); else $('.pozos', p).remove();
+  }
+  const pozos = campo(paneles.crear, 'pozos');
+  pozos.onchange = () => { campo(paneles.crear, 'numero').hidden = $('[data-hacer=categorias]', paneles.crear).hidden = !pozos.checked; };
+
+  const l = agregar('lectura', 'tLectura'), textos = datos.lectura.textos, tipos = Object.entries(datos.tipos);
+  let tipo = tipos[0][0];
+  campo(l, 'texto').value = textos[tipo]; campo(l, 'destino').value = datos.lectura.destino;
+  opciones($('.tipos', l), 'lectura-tipo', tipos, nuevo => {  // cada tipo conserva su lista
+    textos[tipo] = campo(l, 'texto').value; tipo = nuevo; campo(l, 'texto').value = textos[tipo];
+  });
+  tablas.lectura = hacerTabla($('.tabla', l), datos.lectura.columnas, 'Sin registros');
+
+  const c = agregar('checklist', 'tChecklist');
+  opciones($('.tipos', c), 'checklist-tipo', tipos, () => {});
+  for (const n of ['texto', 'omisiones', 'tags']) campo(c, n).value = datos.checklist[n];
+  tablas.checklist = hacerTabla($('.tabla', c), datos.checklist.columnas, 'Sin registros');
+  tablas.lectura([]); tablas.checklist([]);
+}
+
+function ir(clave) {
+  for (const [c, p] of Object.entries(paneles)) p.hidden = c !== clave;
+  $$('[data-ir]').forEach(b => b.dataset.ir === clave ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  main.scrollTop = 0;
+}
+
+// ----- botones -----
+async function iniciar(clave, pedido, peligro) {
+  const r = await pedir('iniciar', clave, pedido);
+  if (r?.pregunta && await hoja({ titulo: '¿Continuar?', texto: r.pregunta, botones: [
+    ['Cancelar', 'no', '', peligro], [peligro || 'Llenar sin guardar', 'si', peligro ? 'pri mal' : 'pri', !peligro]] }))
+    await pedir('iniciar', clave, { ...pedido, confirmado: true });
+}
+async function elegirCategorias(p) {
+  const lista = await pedir('categorias', campo(p, 'texto').value);
+  if (!lista) return;
+  if (!lista.length) return avisar('Item Category', 'Primero escribe los registros en la lista.');
+  const caja = crear('div', { className: 'card lista' }, ...lista.map(([c, defecto]) =>
+    crear('label', {}, crear('input', { type: 'checkbox', value: c, checked: categorias ? categorias.includes(c) : defecto }), c)));
+  if (await hoja({ titulo: 'Categorías con Pozos Num', contenido: caja, botones: [['Cancelar', 'no'], ['Aceptar', 'si', 'pri', true]] }))
+    categorias = $$(':checked', caja).map(i => i.value);
+}
+const hacer = {
+  continuar: clave => pedir('continuar', clave),
+  cancelar: clave => pedir('cancelar', clave),
+  abrir: (clave, p) => clave === 'lectura' ? pedir('abrir_resultados', campo(p, 'destino').value) : pedir('abrir_resultados'),
+  categorias: (_, p) => elegirCategorias(p),
+  consultar: (clave, p) => iniciar(clave, { tipo: elegido(p), texto: campo(p, 'texto').value, ...(clave === 'lectura'
+    ? { destino: campo(p, 'destino').value, omitir: campo(p, 'omitir').value }
+    : { omisiones: campo(p, 'omisiones').value, tags: campo(p, 'tags').value }) }),
+  refrescar: (_, p) => pedir('refrescar', { destino: campo(p, 'destino').value, omitir: campo(p, 'omitir').value }),
+  async importar(_, p) { const r = await pedir('importar'); if (r) campo(p, 'texto').value = r.texto; },
+  async carpeta(_, p) { const r = await pedir('elegir_carpeta'); if (r) campo(p, 'destino').value = r; },
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'), p = b?.closest('.panel');
+  if (b?.dataset.ir) return ir(b.dataset.ir);
+  if (!p) return;
+  const clave = p.dataset.clave, { hacer: accion, guardar, lista } = b.dataset;
+  if (accion) await hacer[accion](clave, p);
+  else if (lista) await pedir('guardar_lista', lista, campo(p, lista).value);
+  else if (guardar) await iniciar(clave, { guardar, texto: campo(p, 'texto').value,
+    pozos: campo(p, 'pozos')?.checked ? { numero: campo(p, 'numero').value, categorias } : null },
+    guardar === 'no' ? '' : b.textContent.replace('…', ''));
+  actualizar();
+});
+
+// ----- estado de las tareas -----
+function pintar(clave, t) {
+  const p = paneles[clave], franja = $('.franja', p), pre = $('pre', p), [corrida, escritos] = vistos[clave] || [0, 0];
+  if (corrida !== t.corrida) pre.textContent = '';
+  if (t.log) {
+    const alFinal = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+    pre.append(t.log);
+    if (alFinal) pre.scrollTop = pre.scrollHeight;
+  }
+  vistos[clave] = [t.corrida, t.escritos];
+  franja.dataset.tono = t.tono;
+  if ($('.texto', franja).textContent !== t.estado) $('.texto', franja).textContent = t.estado;
+  $('.tiempo', franja).textContent = t.segundos == null ? '' : [t.segundos / 60, t.segundos % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+  $('[data-hacer=continuar]', franja).hidden = t.tono !== 'espera';
+  $('[data-hacer=cancelar]', franja).hidden = !t.ocupada || t.tono === 'cancelando';
+  $$('fieldset', p).forEach(f => { f.disabled = t.ocupada; });
+  const boton = $(`[data-ir=${clave}]`);
+  let punto = $('i', boton);
+  if (!t.ocupada) punto?.remove();
+  else { if (!punto) boton.append(punto = crear('i')); punto.dataset.tono = t.tono; punto.title = t.tono === 'espera' ? 'Te espera' : 'Trabajando'; }
+}
+let enCurso = null;
+const actualizar = () => enCurso ??= (async () => {
+  const r = await pywebview.api.ver(vistos);
+  for (const [clave, t] of Object.entries(r.tareas)) {
+    pintar(clave, t);
+    const llave = t.corrida + '/' + t.filas;
+    if (tablas[clave] && (cargadas[clave] ?? '0/0') !== llave) {
+      cargadas[clave] = llave;
+      tablas[clave](t.filas ? await pywebview.api.resultados(clave) : []);
+    }
+  }
+  if (r.cierre) avisar('Hay una tarea en curso', 'Espera a que termine o pulsa Cancelar. Si estás en el inicio de sesión, resuelve el CAPTCHA y pulsa Continuar.');
+})().catch(console.error).finally(() => { enCurso = null; });
+
+window.addEventListener('pywebviewready', async () => {
+  const datos = await pedir('inicial');
+  if (!datos) return;
+  armar(datos);
+  ir('crear');
+  while (true) { await actualizar(); await new Promise(r => setTimeout(r, 400)); }
+});
+</script>
+</body>
+</html>
